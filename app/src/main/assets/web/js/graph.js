@@ -1,29 +1,30 @@
 // Live speed graph: smooth lime line with glow and a gradient fill.
+// Draws only when new data arrives (4×/s) or the size changes, so an idle Activity tab costs ~nothing.
 import { fmtSpeed } from './util.js';
+import { on, state } from './api.js';
 
 export function speedGraph(canvas, getData) {
   const ctx = canvas.getContext('2d');
-  let raf = 0, alive = true, peakShown = 1;
+  let queued = false;
 
-  function frame() {
-    if (!alive || !canvas.isConnected) return;
+  function draw() {
+    queued = false;
+    if (!canvas.isConnected) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = canvas.clientWidth, hgt = canvas.clientHeight;
-    if (canvas.width !== w * dpr || canvas.height !== hgt * dpr) {
-      canvas.width = w * dpr;
-      canvas.height = hgt * dpr;
+    if (!w || !hgt) return;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(hgt * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(hgt * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, hgt);
 
     const data = getData();
-    const peak = Math.max(1024 * 1024, ...data);
-    // ease the scale so the line doesn't jump
-    peakShown += (nice(peak * 1.15) - peakShown) * 0.12;
+    const peak = nice(Math.max(1024 * 1024, ...data) * 1.15);
     const top = 14, bottom = 26, left = 0, right = 70;
     const gh = hgt - top - bottom, gw = w - left - right;
 
-    // grid + labels
     ctx.font = '600 11px Inter, system-ui, sans-serif';
     ctx.textBaseline = 'middle';
     for (let i = 0; i <= 3; i++) {
@@ -35,7 +36,7 @@ export function speedGraph(canvas, getData) {
       ctx.lineTo(left + gw, Math.round(y) + 0.5);
       ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,0.4)';
-      ctx.fillText(fmtSpeed((peakShown * i) / 3), left + gw + 12, y);
+      ctx.fillText(fmtSpeed((peak * i) / 3), left + gw + 12, y);
     }
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     ctx.fillText('30s ago', left, hgt - 9);
@@ -44,7 +45,7 @@ export function speedGraph(canvas, getData) {
     ctx.textAlign = 'left';
 
     if (data.length > 1) {
-      const pts = data.map((v, i) => [left + (gw * i) / (data.length - 1), top + gh - Math.min(1, v / peakShown) * gh]);
+      const pts = data.map((v, i) => [left + (gw * i) / (data.length - 1), top + gh - Math.min(1, v / peak) * gh]);
       const path = new Path2D();
       path.moveTo(pts[0][0], pts[0][1]);
       for (let i = 1; i < pts.length; i++) {
@@ -63,8 +64,7 @@ export function speedGraph(canvas, getData) {
       ctx.fill(fill);
 
       ctx.save();
-      ctx.shadowColor = 'rgba(200,255,0,0.8)';
-      ctx.shadowBlur = 16;
+      if (!state.lite) { ctx.shadowColor = 'rgba(200,255,0,0.8)'; ctx.shadowBlur = 16; }
       ctx.strokeStyle = '#c8ff00';
       ctx.lineWidth = 2.5;
       ctx.lineJoin = 'round';
@@ -72,19 +72,27 @@ export function speedGraph(canvas, getData) {
       ctx.restore();
 
       const [lx, ly] = pts[pts.length - 1];
-      ctx.fillStyle = '#fff';
-      ctx.beginPath();
-      ctx.arc(lx, ly, 4, 0, Math.PI * 2);
-      ctx.fill();
       ctx.fillStyle = 'rgba(200,255,0,0.25)';
       ctx.beginPath();
       ctx.arc(lx, ly, 10, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 4, 0, Math.PI * 2);
+      ctx.fill();
     }
-    raf = requestAnimationFrame(frame);
   }
-  raf = requestAnimationFrame(frame);
-  return () => { alive = false; cancelAnimationFrame(raf); };
+
+  const request = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(draw);
+  };
+  const offs = [on('transfers', request), on('graphtick', request)];
+  const ro = new ResizeObserver(request);
+  ro.observe(canvas);
+  request();
+  return () => { offs.forEach((f) => f()); ro.disconnect(); };
 }
 
 function nice(v) {

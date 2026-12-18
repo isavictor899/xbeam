@@ -18,6 +18,7 @@ export const state = {
   pin: null,
   transfers: { items: [], bps: 0 },
   graph: [],
+  lite: false,        // fast rendering (no live blur) on phones
 };
 
 export class ApiError extends Error {
@@ -102,8 +103,9 @@ export function connectEvents() {
 
 // keep the graph ticking while idle so it decays to zero smoothly
 setInterval(() => {
-  if (!state.connected) return;
+  if (!state.connected || document.hidden) return;
   if (!state.transfers.items?.length) {
+    if (state.graph.length && state.graph.every((v) => v === 0)) return; // already flat: nothing to redraw
     state.graph.push(0);
     if (state.graph.length > 120) state.graph.shift();
     emit('graphtick');

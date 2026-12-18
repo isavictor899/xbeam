@@ -29,6 +29,8 @@
   --shadow-soft: 0 12px 40px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
   --shadow-lift: 0 30px 60px -12px rgba(0, 0, 0, 0.75), 0 18px 36px -18px rgba(0, 0, 0, 0.6);
   --ease: cubic-bezier(0.25, 1, 0.5, 1);
+  --fast: 0.18s;
+  --med: 0.32s;
   --spring: cubic-bezier(0.34, 1.4, 0.5, 1);
   --radius: 14px;
   --radius-lg: 22px;
@@ -45,7 +47,6 @@ body {
   color: var(--text);
   background: radial-gradient(1200px 600px at 80% -10%, rgba(200, 255, 0, 0.05), transparent 60%),
               linear-gradient(180deg, var(--bg1) 0%, var(--bg0) 45%, var(--bg0) 100%);
-  background-attachment: fixed;
   font-feature-settings: "cv11", "ss01", "ss03";
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
@@ -60,9 +61,9 @@ a { color: inherit; text-decoration: none; }
 [hidden] { display: none !important; }
 
 #ambient {
-  position: fixed; inset: -20vh -10vw auto -10vw; height: 90vh; z-index: -1; pointer-events: none;
-  background: radial-gradient(60% 60% at 30% 30%, var(--ambient, rgba(200, 255, 0, 0.10)), transparent 70%);
-  filter: blur(40px); opacity: 0.9; transition: background 1.2s var(--ease);
+  position: absolute; inset: -20vh 0 auto 0; height: 100vh; z-index: -1; pointer-events: none;
+  background: radial-gradient(55% 55% at 30% 30%, var(--ambient, rgba(200, 255, 0, 0.10)), transparent 75%);
+  opacity: 0.9; transition: background 0.8s var(--ease);
 }
 
 /* ---------- glass primitives ---------- */
@@ -104,7 +105,7 @@ a { color: inherit; text-decoration: none; }
 .tab {
   position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 7px;
   padding: 9px 18px; border-radius: 999px; font-size: 14.5px; font-weight: 560; letter-spacing: -0.01em;
-  color: var(--muted); transition: color 0.35s var(--ease);
+  color: var(--muted); transition: color var(--fast) ease-out; touch-action: manipulation;
   white-space: nowrap;
 }
 .tab svg { width: 17px; height: 17px; opacity: 0.9; }
@@ -114,7 +115,7 @@ a { color: inherit; text-decoration: none; }
   position: absolute; z-index: 0; top: 5px; bottom: 5px; left: 0; width: 0; border-radius: 999px;
   background: linear-gradient(180deg, #ffffff, #e9ece4);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.4) inset;
-  transition: transform 0.55s var(--spring), width 0.55s var(--spring), opacity 0.3s;
+  transition: transform var(--med) var(--ease), width var(--med) var(--ease), opacity 0.2s;
 }
 .peer { justify-self: end; display: flex; align-items: center; gap: 10px; }
 .peer-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.05); transition: background 0.4s; }
@@ -130,9 +131,9 @@ a { color: inherit; text-decoration: none; }
 
 /* ---------- page ---------- */
 #view { outline: none; min-height: 100vh; padding-bottom: 140px; }
-.page { padding: 104px var(--gutter) 0; animation: pageIn 0.6s var(--ease) both; }
+.page { padding: 104px var(--gutter) 0; animation: pageIn 0.22s ease-out both; }
 .page.flush { padding: 0; }
-@keyframes pageIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes pageIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 10px 0 26px; }
 .eyebrow {
   display: inline-flex; align-items: center; gap: 12px; font-size: 12px; font-weight: 600;
@@ -150,11 +151,11 @@ a { color: inherit; text-decoration: none; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 9px;
   height: 48px; padding: 0 24px; border-radius: 999px; font-weight: 650; font-size: 15.5px; letter-spacing: -0.01em;
-  transition: transform 0.4s var(--ease), background 0.3s, box-shadow 0.4s var(--ease), opacity 0.3s;
-  user-select: none; white-space: nowrap;
+  transition: transform var(--fast) var(--ease), background var(--fast), box-shadow var(--med) var(--ease), opacity var(--fast);
+  user-select: none; white-space: nowrap; touch-action: manipulation;
 }
 .btn svg { width: 19px; height: 19px; }
-.btn:active { transform: scale(0.96); }
+.btn:active { transform: scale(0.95); transition-duration: 60ms; }
 .btn-primary { background: #fff; color: #000; box-shadow: 0 10px 30px rgba(255, 255, 255, 0.12); }
 .btn-primary:hover { transform: scale(1.04); box-shadow: 0 14px 40px rgba(255, 255, 255, 0.22); }
 .btn-lime { background: var(--lime); color: #0b0d0a; box-shadow: 0 10px 30px rgba(200, 255, 0, 0.22); }
@@ -237,7 +238,7 @@ a { color: inherit; text-decoration: none; }
 .hero-dot.on { width: 26px; background: #fff; }
 
 /* ---------- swimlanes ---------- */
-.lane { position: relative; margin-top: clamp(26px, 3.4vw, 44px); }
+.lane { position: relative; margin-top: clamp(26px, 3.4vw, 44px); content-visibility: auto; contain-intrinsic-size: auto 320px; }
 .lane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 var(--gutter); }
 .lane-head a { color: var(--muted); font-size: 14px; font-weight: 600; transition: color 0.3s; }
 .lane-head a:hover { color: var(--lime); }
@@ -263,9 +264,10 @@ a { color: inherit; text-decoration: none; }
 .card {
   --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 50%;
   position: relative; display: block; border-radius: var(--radius); overflow: hidden;
-  background: #121410; transform-style: preserve-3d; will-change: transform;
+  background: #121410; transform-style: preserve-3d;
   transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--s, 1));
-  transition: transform 0.55s var(--ease), box-shadow 0.55s var(--ease);
+  transition: transform 0.42s var(--ease), box-shadow 0.42s var(--ease);
+  touch-action: manipulation; contain: layout paint;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
   cursor: pointer; text-align: left; color: inherit;
 }
@@ -281,7 +283,7 @@ a { color: inherit; text-decoration: none; }
 }
 .card:hover::after, .card:focus-visible::after, .card.hovered::after { opacity: 1; border-color: rgba(255, 255, 255, 0.28); }
 .card:focus-visible { box-shadow: var(--shadow-lift), 0 0 0 2px var(--lime); }
-.card:active { --s: 1.02; }
+.card:active { --s: 0.97; transition-duration: 80ms; }
 .card .art { position: absolute; inset: 0; background-size: cover; background-position: center; transition: transform 0.8s var(--ease); }
 .card .art.empty { display: grid; place-items: center; background: var(--art-bg, linear-gradient(135deg, #1a1f14, #0b0d0a)); }
 .card .art.empty svg { width: 34%; max-width: 58px; height: auto; opacity: 0.55; color: var(--lime); }
@@ -335,7 +337,7 @@ a { color: inherit; text-decoration: none; }
 /* ---------- segmented / inputs ---------- */
 .segmented { display: inline-flex; padding: 4px; border-radius: 999px; gap: 2px; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
 .segmented::-webkit-scrollbar { display: none; }
-.segmented button { padding: 8px 15px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: var(--muted); transition: background 0.35s var(--ease), color 0.3s; white-space: nowrap; }
+.segmented button { padding: 8px 15px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: var(--muted); transition: background var(--fast) ease-out, color var(--fast); white-space: nowrap; touch-action: manipulation; }
 .segmented button:hover { color: #fff; }
 .segmented button.on { background: #fff; color: #000; }
 .field {
@@ -432,7 +434,7 @@ select.field { appearance: none; padding-right: 40px; background-image: linear-g
 .toast {
   pointer-events: auto; display: flex; align-items: center; gap: 12px; max-width: min(420px, 90vw);
   padding: 12px 14px 12px 12px; border-radius: 18px; font-size: 14px; line-height: 1.4;
-  animation: toastIn 0.55s var(--spring) both;
+  animation: toastIn 0.3s var(--ease) both;
 }
 .toast.out { animation: toastOut 0.35s var(--ease) both; }
 .toast .ticon { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); }
@@ -575,3 +577,24 @@ select.field { appearance: none; padding-right: 40px; background-image: linear-g
 
 /* thumbnails as <img> */
 .card img.art { width: 100%; height: 100%; object-fit: cover; }
+
+
+/* ---------- fast mode (phones / touch screens, or chosen in settings) ----------
+   Live backdrop blur is the single most expensive effect on Android GPUs: every frame, everything
+   behind each glass layer is re-blurred. Fast mode keeps the same look with solid tinted glass. */
+.lite .glass, .lite .btn-glass, .lite .pill, .lite .hero-dots, .lite .lane-arrow, .lite .play-glyph,
+.lite .toast, .lite .dock, .lite .sheet-wrap, .lite .dropzone-overlay {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.lite .glass { background: linear-gradient(180deg, rgba(34, 37, 31, 0.92), rgba(20, 22, 18, 0.94)); }
+.lite .tabbar { background: rgba(18, 20, 16, 0.9); }
+.lite .btn-glass { background: rgba(255, 255, 255, 0.14); }
+.lite .pill { background: rgba(0, 0, 0, 0.5); }
+.lite .pill.lime { background: var(--lime); }
+.lite .play-glyph { background: rgba(0, 0, 0, 0.55); }
+.lite .sheet-wrap { background: rgba(0, 0, 0, 0.75); }
+.lite .dropzone-overlay { background: rgba(0, 0, 0, 0.85); }
+.lite .hero-art, .lite .hero-slide.on .hero-art { transform: none; transition: none; }
+.lite .pairing .aurora { animation: none; filter: none; }
+.lite .card { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35); transition-duration: 0.2s; }
+.lite .topbar::before { transition: none; }

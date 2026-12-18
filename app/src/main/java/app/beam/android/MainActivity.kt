@@ -92,6 +92,8 @@ class MainActivity : ComponentActivity() {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.setSupportZoom(false)
+            // rasterise slightly off-screen content too, so scrolling and tab switches don't flash
+            settings.offscreenPreRaster = true
             overScrollMode = View.OVER_SCROLL_NEVER
             addJavascriptInterface(Bridge(), "BeamNative")
             webViewClient = object : WebViewClient() {

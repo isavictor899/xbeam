@@ -23,8 +23,22 @@ const TABS = {
 let cleanup = null;
 let started = false;
 
+// Fast mode: phones and touch screens skip live blur. Override with localStorage 'xbeam.fx' = 'full' | 'fast'.
+export function applyFx() {
+  const pref = localStorage.getItem('xbeam.fx');
+  state.lite = pref ? pref === 'fast' : state.host || matchMedia('(hover: none)').matches;
+  document.documentElement.classList.toggle('lite', state.lite);
+}
+
+// Home, Library and Search stay alive between tab switches, so going back is instant
+// and keeps your scroll position. They rebuild only when the library changed.
+const KEEP = new Set(['home', 'library', 'search']);
+const kept = new Map(); // key -> { node, params, scroll, stale }
+let currentKey = null;
+
 async function boot() {
   state.host = typeof window.BeamNative?.token === 'function';
+  applyFx();
   try {
     if (state.host) await api('auth/claim', { method: 'POST', body: { token: window.BeamNative.token() } });
     state.info = await api('info');
@@ -67,6 +81,7 @@ function start() {
   });
   on('received', (d) => { if (state.host) toast('recv', 'Received from laptop', prettyTitle(d.item.name).title); });
   on('paired', (d) => toast('ok', 'Laptop paired', d.name));
+  on('library', () => { for (const k of kept.values()) k.stale = true; });
   on('library', (d) => {
     if (!state.host && d?.why === 'outbox') toast('recv', 'New from your phone', 'Ready in Send → Sent from your phone', [{ label: 'Open', run: () => { location.hash = '#/send'; } }]);
   });
@@ -84,12 +99,28 @@ async function route() {
   const [name, qs] = hash.split('?');
   const key = ROUTES[name] && (name !== 'connect' || state.host) && (name !== 'search' || !state.host) ? name : 'home';
   if (cleanup) { try { cleanup(); } catch { /* ignore */ } cleanup = null; }
+  // remember where we were on the tab we're leaving
+  if (currentKey && kept.has(currentKey)) kept.get(currentKey).scroll = window.scrollY;
+  currentKey = key;
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.k === key));
   moveGlow();
+  const params = qs || '';
+  const k = kept.get(key);
+  if (KEEP.has(key) && k && !k.stale && k.params === params) {
+    // instant: re-attach the page we already built, no animation, same scroll position
+    k.node.style.animation = 'none';
+    view.replaceChildren(k.node);
+    window.scrollTo(0, k.scroll || 0);
+    view.focus({ preventScroll: true });
+    return;
+  }
   window.scrollTo(0, 0);
   try {
-    const r = await ROUTES[key](view, new URLSearchParams(qs || ''));
+    const r = await ROUTES[key](view, new URLSearchParams(params));
     if (typeof r === 'function') cleanup = r;
+    if (KEEP.has(key) && currentKey === key && view.firstElementChild) {
+      kept.set(key, { node: view.firstElementChild, params, scroll: 0, stale: false });
+    }
   } catch (e) {
     console.error(e);
     view.innerHTML = `<div class="page"><div class="glass panel"><h2 class="h2">Something went wrong</h2><p class="sub">${esc(e.message)}</p><button class="btn btn-glass btn-sm" onclick="location.reload()" style="margin-top:14px">Reload</button></div></div>`;

@@ -3,6 +3,7 @@ import { h, raw, esc, $, fmtAgo } from '../util.js';
 import { icon } from '../icons.js';
 import { api, state, on, native, nativeSync, emit } from '../api.js';
 import { pageHead, toast, avatar } from '../ui.js';
+import { applyFx } from '../main.js';
 
 export async function connectView(root) {
   const page = document.createElement('div');
@@ -22,6 +23,11 @@ export async function connectView(root) {
       <div class="glass panel">
         <div class="section-title"><h2 class="h2">Trusted laptops</h2></div>
         <div class="list" id="devs"></div>
+      </div>
+      <div class="glass panel">
+        <div class="section-title"><h2 class="h2">Look &amp; speed</h2></div>
+        <div class="segmented glass" id="fx"><button data-fx="fast">Fast</button><button data-fx="full">Full glass</button></div>
+        <p class="sub" style="font-size:13.5px">Fast keeps the look but skips live background blur, which is heavy on phone GPUs. Full glass is smoother on flagship phones.</p>
       </div>
       <div class="glass panel">
         <div class="section-title"><h2 class="h2">X Beam service</h2></div>
@@ -118,6 +124,16 @@ export async function connectView(root) {
   drawDevs();
   $('#rot', body).onclick = async () => { state.pin = (await api('pin', { method: 'POST' })).pin; drawPin(); };
   $('#stop', body).onclick = () => nativeSync('stopServer');
+  const fx = $('#fx', body);
+  const paintFx = () => [...fx.children].forEach((b) => b.classList.toggle('on', (b.dataset.fx === 'fast') === state.lite));
+  fx.onclick = (e) => {
+    const b = e.target.closest('[data-fx]');
+    if (!b) return;
+    localStorage.setItem('xbeam.fx', b.dataset.fx);
+    applyFx();
+    paintFx();
+  };
+  paintFx();
 
   const offs = [
     on('pin', drawPin),

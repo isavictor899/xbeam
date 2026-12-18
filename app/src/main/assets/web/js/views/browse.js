@@ -87,7 +87,18 @@ export async function homeView(root) {
   page.appendChild(lane('Photos', photos.map((x) => card(x, { variant: 'square' })), { link: '#/library?kind=image' }));
 
   root.replaceChildren(page);
-  const off = on('library', () => { off(); if (document.body.contains(page)) homeView(root); });
+  const sig = signature(lib);
+  const off = on('library', (d) => {
+    if (!document.body.contains(page)) { off(); return; }
+    if (signature(d) === sig) return; // nothing visible changed: don't rebuild under the user's finger
+    off();
+    const y = window.scrollY;
+    homeView(root).then(() => window.scrollTo(0, y));
+  });
+}
+
+function signature(lib) {
+  return [lib.items.length, lib.items[0]?.id, (lib.upNext || []).join(), Object.keys(lib.progress || {}).join(), (lib.received || []).slice(0, 5).join()].join('|');
 }
 
 // ---------------------------------------------------------------- Library

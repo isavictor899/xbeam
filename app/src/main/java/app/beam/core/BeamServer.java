@@ -40,6 +40,7 @@ public final class BeamServer implements HttpServer.Handler {
     };
     private static final ByteBuffer ZEROS = ByteBuffer.allocateDirect(1024 * 1024);
 
+    private final Map<String, String> assetTags = new ConcurrentHashMap<>();
     private volatile String pin;
     private int failedPins;
     private long lockedUntil;
@@ -660,8 +661,18 @@ public final class BeamServer implements HttpServer.Handler {
         byte[] data = platform.asset(p.substring(1));
         if (data == null) data = platform.asset("index.html"); // client-side routes
         if (data == null) { res.text(404, "Beam UI missing"); return; }
+        // ETag + no-cache: the browser revalidates (cheap 304) instead of re-downloading every module.
+        String tag = assetTags.get(p);
+        if (tag == null) {
+            CRC32 c = new CRC32();
+            c.update(data, 0, data.length);
+            tag = "\"" + Long.toHexString(c.getValue()) + "-" + data.length + "\"";
+            assetTags.put(p, tag);
+        }
         res.header("Cache-Control", "no-cache");
+        res.header("ETag", tag);
         res.header("Referrer-Policy", "no-referrer");
+        if (tag.equals(req.header("if-none-match"))) { res.status(304).sendEmpty(); return; }
         String ct = contentType(p);
         if (ct.startsWith("text/html")) res.header("X-Frame-Options", "DENY");
         if (req.method.equals("HEAD")) { res.header("Content-Type", ct).begin(data.length); return; }

@@ -55,7 +55,9 @@ document.addEventListener('error', (e) => {
 
 /** variant: wide (16:9), poster (2:3), square */
 export function card(item, { variant = 'wide', progress, label, sub, badge, onOpen } = {}) {
-  const dims = { wide: [640, 360], poster: [360, 540], square: [400, 400] }[variant];
+  const dims = state.lite
+    ? { wide: [480, 270], poster: [300, 450], square: [320, 320] }[variant]
+    : { wide: [640, 360], poster: [360, 540], square: [400, 400] }[variant];
   const title = label ?? prettyTitle(item.name).title;
   const frag = h`<button class="card ${variant} ${progress != null ? 'has-progress' : ''}" data-id="${item.id}" aria-label="${title}">
     ${raw(artFor(item, dims[0], dims[1]))}
@@ -134,7 +136,7 @@ export function hero(items, { emptyCta } = {}) {
       `added ${fmtAgo(item.addedAt)}`,
     ].filter(Boolean).join(' · ');
     const slide = h`<div class="hero-slide ${i === 0 ? 'on' : ''}" data-i="${i}">
-      <div class="hero-art" style="background-image:url('${thumbUrl(item.id, 1600, 900)}'),var(--ph)"></div>
+      <div class="hero-art" style="background-image:url('${state.lite ? thumbUrl(item.id, 1280, 720) : thumbUrl(item.id, 1600, 900)}'),var(--ph)"></div>
       <div class="hero-content">
         <div class="eyebrow hero-eyebrow">${prog ? 'Continue watching' : i === 0 ? 'Newest on your phone' : 'Featured'}</div>
         <h1 class="hero-title">${title}</h1>
@@ -171,7 +173,7 @@ export function hero(items, { emptyCta } = {}) {
     dots.addEventListener('click', (e) => { const b = e.target.closest('.hero-dot'); if (b) show(+b.dataset.i); });
     el.addEventListener('pointerenter', () => { paused = true; });
     el.addEventListener('pointerleave', () => { paused = false; });
-    heroTimer = setInterval(() => { if (!paused && document.body.contains(el)) show(cur + 1); else if (!document.body.contains(el)) clearInterval(heroTimer); }, 8000);
+    heroTimer = setInterval(() => { if (!paused && document.body.contains(el) && !document.hidden) show(cur + 1); }, 8000);
   }
   setAmbient(items[0]);
   return el;

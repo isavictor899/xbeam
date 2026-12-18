@@ -162,7 +162,33 @@ class AndroidPlatform(
         return Triple("file", "application/octet-stream", 0L)
     }
 
+    private val thumbDir = java.io.File(ctx.cacheDir, "thumbs").apply { mkdirs() }
+
+    /** Thumbnails are slow to make on a phone, so finished JPEGs are kept on disk between launches. */
     override fun thumbnail(id: String, width: Int, height: Int): ByteArray? {
+        val key = "${id.replace(':', '_')}_${width}x$height.jpg"
+        val cached = java.io.File(thumbDir, key)
+        if (cached.isFile) return try { cached.readBytes() } catch (_: IOException) { null }
+        val jpg = makeThumbnail(id, width, height) ?: return null
+        try {
+            cached.writeBytes(jpg)
+            trimThumbCache()
+        } catch (_: IOException) { }
+        return jpg
+    }
+
+    private fun trimThumbCache() {
+        val files = thumbDir.listFiles() ?: return
+        var total = files.sumOf { it.length() }
+        if (total < 80L * 1024 * 1024) return
+        for (f in files.sortedBy { it.lastModified() }) {
+            total -= f.length()
+            f.delete()
+            if (total < 60L * 1024 * 1024) break
+        }
+    }
+
+    private fun makeThumbnail(id: String, width: Int, height: Int): ByteArray? {
         val uri = try { uriOf(id) } catch (_: Exception) { return null }
         var bmp: Bitmap? = null
         try {
@@ -181,7 +207,7 @@ class AndroidPlatform(
         val src = bmp ?: return null
         val crop = centerCrop(src, width, height)
         val out = ByteArrayOutputStream()
-        crop.compress(Bitmap.CompressFormat.JPEG, 82, out)
+        crop.compress(Bitmap.CompressFormat.JPEG, 80, out)
         if (crop !== src) crop.recycle()
         src.recycle()
         return out.toByteArray()
