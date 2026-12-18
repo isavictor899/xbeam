@@ -29,7 +29,8 @@ class PosterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = prettyTitle(item.name);
     final tone = toneFor(item.name);
-    final pills = mediaPills(item.name, item.width, item.height).take(wide ? 3 : 2).toList();
+    // small cards (2-column grid) get fewer badges so they stay on one line
+    final pills = mediaPills(item.name, item.width, item.height).take(!wide ? 2 : width < 240 ? 1 : 3).toList();
     final kicker = [t.year, if (wide && item.durationMs > 0) fmtDuration(item.durationMs)].where((s) => s.isNotEmpty).join(' · ');
     final info = sub ?? (wide ? fmtBytes(item.size) : fmtDuration(item.durationMs));
     final inner = width - 26;
@@ -105,9 +106,15 @@ class PosterCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Wrap(spacing: 5, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  for (var i = 0; i < pills.length; i++) _Badge(pills[i], hl: i == 0 && pills[i] == '4K'),
-                  if (info.isNotEmpty) Text(info, style: const TextStyle(fontSize: 11.5, color: Color(0xB3FFFFFF), fontWeight: FontWeight.w500)),
+                Row(children: [
+                  for (var i = 0; i < pills.length; i++) ...[
+                    Flexible(flex: 0, child: _Badge(pills[i], hl: i == 0 && pills[i] == '4K')),
+                    const SizedBox(width: 5),
+                  ],
+                  if (info.isNotEmpty)
+                    Flexible(
+                      child: Text(info, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Color(0xB3FFFFFF), fontWeight: FontWeight.w500)),
+                    ),
                 ]),
               ]),
             ),
@@ -189,7 +196,7 @@ class MediaCard extends StatelessWidget {
     final tone = toneFor(item.name);
     final placeholder = DecoratedBox(
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [tone.withAlpha(60), XB.bg1])),
-      child: Center(child: Icon(kindIcon(item.kind), size: 40, color: const Color(0x99C8FF00))),
+      child: Align(alignment: const Alignment(0, -0.35), child: Icon(kindIcon(item.kind), size: 36, color: const Color(0x99C8FF00))),
     );
     return Pressable(
       onTap: () => openItem(context, item),

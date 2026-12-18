@@ -689,6 +689,9 @@ public final class BeamServer implements HttpServer.Handler {
         if (l.endsWith(".json") || l.endsWith(".webmanifest")) return "application/json";
         if (l.endsWith(".woff2")) return "font/woff2";
         if (l.endsWith(".ico")) return "image/x-icon";
+        if (l.endsWith(".wasm")) return "application/wasm";
+        if (l.endsWith(".map")) return "application/json";
+        if (l.endsWith(".ttf") || l.endsWith(".otf")) return "font/ttf";
         return "text/html; charset=utf-8";
     }
 

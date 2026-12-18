@@ -40,7 +40,10 @@ ThemeData xbTheme() {
   final base = ThemeData(brightness: Brightness.dark, useMaterial3: true, fontFamily: 'Inter');
   return base.copyWith(
     scaffoldBackgroundColor: XB.bg0,
-    colorScheme: const ColorScheme.dark(primary: XB.lime, secondary: XB.emerald, surface: XB.bg1, onPrimary: XB.bg1),
+    // pure white text: Material 3's default dark onSurface has a purple tint
+    textTheme: base.textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white, fontFamily: 'Inter'),
+    iconTheme: const IconThemeData(color: Colors.white),
+    colorScheme: const ColorScheme.dark(primary: XB.lime, secondary: XB.emerald, surface: XB.bg1, onPrimary: XB.bg1, onSurface: Colors.white),
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
     textSelectionTheme: const TextSelectionThemeData(cursorColor: XB.lime, selectionColor: Color(0x55C8FF00), selectionHandleColor: XB.lime),
