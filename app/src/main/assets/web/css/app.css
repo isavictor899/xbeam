@@ -598,3 +598,71 @@ select.field { appearance: none; padding-right: 40px; background-image: linear-g
 .lite .pairing .aurora { animation: none; filter: none; }
 .lite .card { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35); transition-duration: 0.2s; }
 .lite .topbar::before { transition: none; }
+
+/* ---------- video poster template ----------
+   Every video card is styled like a title card: graded frame, the film's own colour (--tone, sampled
+   from the frame), big title treatment, year and format badges. No frame? A typographic poster. */
+.vcard { --tone: 120, 160, 40; background: rgb(14, 16, 12); }
+.vcard .art { filter: saturate(1.12) contrast(1.06); }
+.vcard .tone {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(160deg, rgba(var(--tone), 0.0) 20%, rgba(var(--tone), 0.55) 100%);
+  mix-blend-mode: soft-light;
+}
+.vcard .grade {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, transparent 28%, transparent 42%, rgba(var(--tone), 0.18) 62%, rgba(4, 5, 3, 0.92) 100%);
+}
+.vcard.wide .grade {
+  background:
+    linear-gradient(90deg, rgba(4, 5, 3, 0.78) 0%, rgba(4, 5, 3, 0.25) 55%, transparent 80%),
+    linear-gradient(180deg, transparent 40%, rgba(4, 5, 3, 0.85) 100%);
+}
+.vcard .vmeta { position: absolute; z-index: 2; left: 14px; right: 14px; bottom: 13px; }
+.vcard.wide.has-progress .vmeta { bottom: 24px; }
+.vcard .vkicker {
+  font-size: 10px; font-weight: 750; letter-spacing: 0.18em; text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72); display: flex; gap: 8px; align-items: center; margin-bottom: 6px;
+}
+.vcard .vkicker i { width: 14px; height: 2px; border-radius: 2px; background: var(--lime); display: inline-block; }
+.vcard .vtitle {
+  font-weight: 830; letter-spacing: -0.045em; line-height: 0.95; color: #fff;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.vcard.wide .vtitle { font-size: clamp(19px, 1.9vw, 27px); -webkit-line-clamp: 2; max-width: 85%; }
+.vcard.poster .vtitle {
+  text-transform: uppercase; letter-spacing: -0.03em; line-height: 0.9; -webkit-line-clamp: 3; overflow-wrap: normal; word-break: normal;
+  font-size: clamp(17px, 1.6vw, 23px);
+}
+.vcard.poster .vtitle.s { font-size: clamp(22px, 2.1vw, 30px); }
+.vcard.poster .vtitle.l { font-size: clamp(14px, 1.25vw, 18px); }
+.vcard .vpills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; align-items: center; }
+.vcard .vpills b {
+  font-size: 9.5px; font-weight: 760; letter-spacing: 0.04em; padding: 3px 6px; border-radius: 5px;
+  color: rgba(255, 255, 255, 0.92); border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.25);
+}
+.vcard .vpills b.hl { background: rgba(255, 255, 255, 0.92); color: #000; border-color: transparent; }
+.vcard .vpills span { font-size: 11.5px; color: rgba(255, 255, 255, 0.7); font-weight: 560; }
+.vcard.poster .vmeta { left: 12px; right: 12px; bottom: 12px; }
+
+/* typographic poster when there's no usable frame */
+.vcard .art.typo {
+  background:
+    radial-gradient(90% 60% at 85% 10%, rgba(var(--tone), 0.75), transparent 60%),
+    radial-gradient(70% 50% at 0% 100%, rgba(var(--tone), 0.35), transparent 70%),
+    linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.07) 47%, transparent 54%),
+    linear-gradient(180deg, #121510, #050604);
+}
+.vcard .art.typo::after {
+  content: ""; position: absolute; inset: 0; opacity: 0.18; mix-blend-mode: overlay;
+  background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.5) 0 1px, transparent 1px 3px);
+}
+.vcard .art.typo .glyph {
+  position: absolute; right: -6%; top: -4%; font-size: 260%; font-weight: 900; letter-spacing: -0.08em;
+  color: rgba(255, 255, 255, 0.06); line-height: 0.8; user-select: none;
+}
+.vcard.poster .art.typo .glyph { font-size: 900%; }
+.vcard.wide .art.typo .glyph { font-size: 1100%; right: 2%; top: -10%; }
+.lite .vcard .tone { mix-blend-mode: normal; opacity: 0.35; }

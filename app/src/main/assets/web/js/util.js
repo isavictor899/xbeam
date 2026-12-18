@@ -69,11 +69,23 @@ const JUNK = /\b(2160p|1080p|720p|480p|4k|uhd|hdr10\+?|hdr|dv|dovi|dolby ?vision
 
 /** "The.Matrix.1999.1080p.BluRay.x264.mkv" → { title: "The Matrix", year: "1999" } */
 export function prettyTitle(name) {
+  // camera clips: VID_20241105_183022, PXL_20241105_..., 20241105_183022 → "5 Nov 2024, 18:30"
+  const cam = name.match(/^(?:VID|PXL|IMG|MOV|MVIMG|video|Screenrecorder|Screen_Recording)?[_-]?(20\d{2})(\d{2})(\d{2})[_-]?(\d{2})?(\d{2})?/i);
+  if (cam && +cam[2] >= 1 && +cam[2] <= 12) {
+    const d = new Date(+cam[1], +cam[2] - 1, +cam[3], +(cam[4] || 0), +(cam[5] || 0));
+    const day = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    return { title: cam[4] ? `${day}, ${cam[4]}:${cam[5] || '00'}` : day, year: '' };
+  }
   let base = name.replace(/\.[a-z0-9]{2,5}$/i, '');
   base = base.replace(/[._]+/g, ' ').replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  // The release year is the LAST year-like token ("Blade Runner 2049 (2017)" → 2017), not one inside the title.
   let year = '';
-  const ym = base.match(/^(.*?)[\s(]*((?:19|20)\d{2})\b/);
-  if (ym && ym[1].trim().length > 1) { year = ym[2]; base = ym[1]; }
+  const years = [...base.matchAll(/(?:^|[\s(])((?:19|20)\d{2})(?=[\s)]|$)/g)];
+  const ym = years[years.length - 1];
+  if (ym && ym.index > 0) {
+    year = ym[1];
+    base = base.slice(0, ym.index);
+  }
   base = base.replace(JUNK, '').replace(/[-\s(]+$/, '').trim();
   return { title: base || name, year };
 }

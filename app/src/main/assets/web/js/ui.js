@@ -49,12 +49,100 @@ function emptyArt(kind, name) {
 document.addEventListener('error', (e) => {
   const t = e.target;
   if (t instanceof HTMLImageElement && t.classList.contains('art') && t.dataset.kind) {
-    t.outerHTML = emptyArt(t.dataset.kind, t.dataset.name || '');
+    t.outerHTML = t.dataset.poster ? typoPoster(t.dataset.name || '') : emptyArt(t.dataset.kind, t.dataset.name || '');
   }
 }, true);
 
+// ---------------- video poster template ----------------
+
+// The film's own colour, sampled once from its frame and remembered.
+const TONES_KEY = 'xbeam.tones';
+let tones = {};
+try { tones = JSON.parse(localStorage.getItem(TONES_KEY) || '{}'); } catch { tones = {}; }
+let toneSave;
+const sampler = document.createElement('canvas');
+sampler.width = 16; sampler.height = 9;
+const sctx = sampler.getContext('2d', { willReadFrequently: true });
+function sampleTone(img) {
+  try {
+    sctx.drawImage(img, 0, 0, 16, 9);
+    const d = sctx.getImageData(0, 0, 16, 9).data;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+      const w = 0.2 + (mx - mn) / 255 * 3 + (mx > 30 ? 0.5 : 0); // favour vivid, non-black pixels
+      r += d[i] * w; g += d[i + 1] * w; b += d[i + 2] * w; n += w;
+    }
+    // lift to a usable grading colour
+    let c = [r / n, g / n, b / n];
+    const m = Math.max(...c, 1);
+    c = c.map((x) => Math.round(Math.min(255, (x / m) * 200)));
+    return c.join(', ');
+  } catch { return null; }
+}
+document.addEventListener('load', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.dataset.tone) return;
+  const id = img.dataset.tone;
+  if (tones[id]) return;
+  const t = sampleTone(img);
+  if (!t) return;
+  tones[id] = t;
+  img.closest('.vcard')?.style.setProperty('--tone', t);
+  clearTimeout(toneSave);
+  toneSave = setTimeout(() => {
+    const keys = Object.keys(tones);
+    if (keys.length > 600) keys.slice(0, keys.length - 600).forEach((k) => delete tones[k]);
+    try { localStorage.setItem(TONES_KEY, JSON.stringify(tones)); } catch { /* full */ }
+  }, 800);
+}, true);
+
+function hashTone(name) {
+  const hh = hue(name);
+  // HSL → RGB in the lime/emerald/teal family
+  const s = 0.75, l = 0.42, k = (n) => (n + hh / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return `${f(0)}, ${f(8)}, ${f(4)}`;
+}
+
+function videoCard(item, { variant, progress, sub, badge, onOpen }) {
+  const { title, year } = prettyTitle(item.name);
+  const pills = mediaPills(item);
+  const tone = tones[item.id] || hashTone(item.name);
+  const dims = state.lite ? { wide: [480, 270], poster: [300, 450], square: [320, 320] }[variant] : { wide: [640, 360], poster: [360, 540], square: [400, 400] }[variant];
+  // posters: shrink for long titles and for single long words so they never break mid-word
+  const longest = Math.max(...title.split(/\s+/).map((w) => w.length));
+  const size = title.length <= 9 && longest <= 8 ? 's' : title.length > 26 || longest > 9 ? 'l' : '';
+  const initial = (title.match(/[\p{L}\p{N}]/u) || ['X'])[0].toUpperCase();
+  const kicker = [year, variant === 'wide' && item.durationMs ? fmtDuration(item.durationMs) : ''].filter(Boolean).join(' · ');
+  const info = sub ?? (variant === 'wide' ? fmtBytes(item.size) : item.durationMs ? fmtDuration(item.durationMs) : '');
+  const el = h`<button class="card vcard ${variant} ${progress != null ? 'has-progress' : ''}" data-id="${item.id}" aria-label="${title}" style="--tone:${tone}">
+    <img class="art" loading="lazy" decoding="async" alt="" data-kind="video" data-poster="1" data-tone="${item.id}" data-name="${item.name}" src="${thumbUrl(item.id, dims[0], dims[1])}">
+    <div class="tone"></div>
+    <div class="grade"></div>
+    ${badge ? raw(`<div class="badge">${badge}</div>`) : ''}
+    <div class="play-glyph">${raw(icon('play'))}</div>
+    <div class="vmeta">
+      ${kicker ? raw(`<div class="vkicker"><i></i>${esc(kicker)}</div>`) : ''}
+      <div class="vtitle ${size}">${title}</div>
+      <div class="vpills">${pills.slice(0, variant === 'poster' ? 2 : 3).map((p, i) => raw(`<b class="${i === 0 && p === '4K' ? 'hl' : ''}">${esc(p)}</b>`))}${info ? raw(`<span>${esc(info)}</span>`) : ''}</div>
+    </div>
+    ${progress != null ? raw(`<div class="progress"><i style="width:${Math.max(3, Math.min(100, progress * 100))}%"></i></div>`) : ''}
+  </button>`.firstElementChild;
+  el.dataset.initial = initial;
+  el.addEventListener('click', () => (onOpen ? onOpen(item) : openItem(item)));
+  return el;
+}
+
+function typoPoster(name) {
+  const t = prettyTitle(name).title;
+  const initial = (t.match(/[\p{L}\p{N}]/u) || ['X'])[0].toUpperCase();
+  return `<div class="art typo"><span class="glyph">${esc(initial)}</span></div>`;
+}
+
 /** variant: wide (16:9), poster (2:3), square */
 export function card(item, { variant = 'wide', progress, label, sub, badge, onOpen } = {}) {
+  if (item.kind === 'video' && variant !== 'square' && label == null) return videoCard(item, { variant, progress, sub, badge, onOpen });
   const dims = state.lite
     ? { wide: [480, 270], poster: [300, 450], square: [320, 320] }[variant]
     : { wide: [640, 360], poster: [360, 540], square: [400, 400] }[variant];
