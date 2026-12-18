@@ -24,6 +24,12 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Show Flutter's current Android template (reference)
+        run: |
+          flutter --version
+          flutter create --org app.beam --project-name tpl --platforms=android /tmp/tpl > /dev/null
+          for f in settings.gradle.kts build.gradle.kts app/build.gradle.kts gradle.properties gradle/wrapper/gradle-wrapper.properties; do echo "=== $f"; cat /tmp/tpl/android/$f; done
+
       - name: Fill in generated Flutter boilerplate (never overwrites our files)
         run: flutter create --org app.beam --project-name xbeam --platforms=android,web .
 
