@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">X Beam</string>
+    <string name="share_label">X Beam to laptop</string>
+    <string name="tile_label">X Beam</string>
+</resources>

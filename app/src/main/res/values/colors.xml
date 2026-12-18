@@ -1,0 +1,5 @@
+<resources>
+    <color name="beam_black">#FF000000</color>
+    <color name="beam_lime">#FFC8FF00</color>
+    <color name="beam_ink">#FF0B0D0A</color>
+</resources>

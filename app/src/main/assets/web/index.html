@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d0a">
+  <meta name="color-scheme" content="dark">
+  <title>X Beam</title>
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="ambient" aria-hidden="true"></div>
+
+  <header class="topbar" id="topbar" hidden>
+    <a class="brand" href="#/home" aria-label="X Beam home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-word">X Beam</span>
+    </a>
+    <nav class="tabbar glass" id="tabbar" aria-label="Sections">
+      <span class="tab-glow" id="tabGlow" aria-hidden="true"></span>
+    </nav>
+    <div class="peer" id="peer" title="Connection">
+      <span class="peer-dot" id="peerDot"></span>
+      <span class="avatar" id="peerAvatar"></span>
+    </div>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <button class="dock glass" id="dock" hidden aria-live="polite"></button>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="dropzone-overlay" id="dropOverlay" hidden>
+    <div class="dropzone-inner">
+      <div class="drop-icon" id="dropIcon"></div>
+      <h2>Drop to beam</h2>
+      <p id="dropTarget">Files and folders go straight to your phone</p>
+    </div>
+  </div>
+  <div id="overlay"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
