@@ -50,11 +50,15 @@ jobs:
         continue-on-error: true
         run: flutter build web --release --no-web-resources-cdn --base-href /
 
-      - uses: actions/upload-artifact@v4
+      - name: Publish web preview to the web-preview branch (design checks)
+        if: github.ref != 'refs/heads/main'
         continue-on-error: true
-        with:
-          name: web-preview
-          path: build/web
+        run: |
+          cd build/web
+          git init -q -b web-preview
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Web preview of ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" web-preview
 
       - name: Publish release
         if: github.ref == 'refs/heads/main'
