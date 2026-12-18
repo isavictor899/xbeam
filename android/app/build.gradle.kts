@@ -1,3 +1,17 @@
+import java.util.Properties
+
+// Release signing: CI passes the key through environment variables (from repo secrets);
+// locally you can drop key.properties + the .jks into android/. Without either, builds use the debug key.
+val keyProps = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val releaseStore: String? = System.getenv("XBEAM_KEYSTORE_PATH")
+    ?: keyProps.getProperty("storeFile")?.let { rootProject.file(it).absolutePath }
+val releasePassword: String? = System.getenv("XBEAM_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() }
+    ?: keyProps.getProperty("storePassword")
+val hasReleaseKey = releaseStore != null && file(releaseStore).exists() && releasePassword != null
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -22,10 +36,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(releaseStore!!)
+                storePassword = releasePassword
+                keyAlias = System.getenv("XBEAM_KEY_ALIAS")?.takeIf { it.isNotEmpty() } ?: keyProps.getProperty("keyAlias") ?: "xbeam"
+                keyPassword = releasePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Debug keys for now; swap in a real signing config before publishing to a store.
-            signingConfig = signingConfigs.getByName("debug")
+            // Same key every build = updates install over the old app.
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
 

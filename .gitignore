@@ -16,3 +16,7 @@ local.properties
 captures/
 # dev
 devtest/out/
+# signing keys never go in git
+*.jks
+*.keystore
+key.properties
