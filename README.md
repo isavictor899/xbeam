@@ -30,17 +30,24 @@ The Android app runs a small server. The laptop needs **no install**: it opens t
 ## Project layout
 
 ```
-app/src/main/java/app/beam/core/     Pure-Java engine (no Android imports): HTTP server, API, uploads, events, stats
-app/src/main/java/app/beam/android/  Android layer: service, MediaStore/SAF, hotspot, QR, WebView bridge, share sheet, tile
-app/src/main/assets/web/             The web UI (vanilla ES modules, no build step), served by the phone
-devtest/                             Desktop harness + API tests + screenshot script
+lib/                                         Flutter UI for the phone (native rendering)
+android/app/src/main/java/app/beam/core/     Pure-Java engine (no Android imports): HTTP server, API, uploads, events, stats
+android/app/src/main/java/app/beam/android/  Android layer: service, MediaStore/SAF, hotspot, QR, Flutter bridge, share sheet, tile
+android/app/src/main/assets/web/             Laptop web UI (vanilla ES modules, no build step), served by the phone
+devtest/                                     Desktop harness, API tests, benchmarks
 ```
+
+The phone UI (Flutter) and the laptop UI (browser) talk to the same local HTTP API, so every
+feature works the same on both sides.
 
 ## Build the app
 
-1. Open the folder in Android Studio (Ladybug or newer) and let Gradle sync. AGP 8.10, Kotlin 2.1, compileSdk 35, minSdk 29 (Android 10+).
-2. Run on your phone.
-3. For command-line builds, run `gradle wrapper` once to create `gradlew`, then run `./gradlew assembleDebug`.
+1. Install Flutter (stable) and Android Studio.
+2. In the repo folder, run `flutter create --org app.beam --project-name xbeam --platforms=android .` once. This only adds Flutter's generated files and never overwrites the project's own.
+3. Run `flutter run` with the phone plugged in, or `flutter build apk --release`.
+
+Every push to `main` also builds the APK on GitHub Actions and publishes it at
+https://github.com/isavictor899/xbeam/releases/latest/download/xbeam.apk
 
 ## Use it
 
@@ -52,8 +59,8 @@ devtest/                             Desktop harness + API tests + screenshot sc
 
 ```bash
 mkdir -p devtest/out /tmp/beamroot/media
-javac --release 11 -d devtest/out app/src/main/java/app/beam/core/*.java devtest/src/DevMain.java
-java -cp devtest/out DevMain /tmp/beamroot app/src/main/assets/web dev-owner
+javac --release 11 -d devtest/out android/app/src/main/java/app/beam/core/*.java devtest/src/DevMain.java
+java -cp devtest/out DevMain /tmp/beamroot android/app/src/main/assets/web dev-owner
 # laptop view: http://127.0.0.1:8080 (PIN printed in the console)
 # phone view:  http://127.0.0.1:8080/?devhost=1&owner=dev-owner
 node devtest/apitest.mjs   # end-to-end API checks (server must be running)

@@ -37,10 +37,13 @@
         android:theme="@style/Theme.Beam"
         tools:targetApi="35">
 
+        <meta-data android:name="flutterEmbedding" android:value="2" />
+
         <activity
             android:name="app.beam.android.MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:exported="true"
+            android:hardwareAccelerated="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

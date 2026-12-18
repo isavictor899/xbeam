@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, flutter-ui]
   workflow_dispatch:
 
 permissions:
@@ -19,22 +19,45 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: subosito/flutter-action@v2
         with:
-          gradle-version: 8.14.3
+          channel: stable
+          cache: true
 
-      - name: Build release APK
-        run: gradle assembleRelease --stacktrace --no-daemon
+      - name: Fill in generated Flutter boilerplate (never overwrites our files)
+        run: flutter create --org app.beam --project-name xbeam --platforms=android,web .
+
+      - run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Unit tests
+        run: flutter test
+
+      - name: Build APK
+        run: flutter build apk --release
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk xbeam.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk xbeam.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: xbeam-apk
           path: xbeam.apk
 
+      - name: Web preview of the phone UI (for design checks)
+        continue-on-error: true
+        run: flutter build web --release --no-web-resources-cdn --base-href /
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: web-preview
+          path: build/web
+
       - name: Publish release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}

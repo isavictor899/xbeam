@@ -139,6 +139,20 @@ class Net(private val ctx: Context) {
 
     // ------------------------------------------------------------------ QR
 
+    /** QR code as PNG bytes (for the Flutter UI). */
+    fun qrPng(text: String, size: Int): ByteArray? = try {
+        val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0,
+            mapOf(EncodeHintType.MARGIN to 0, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M))
+        val w = m.width
+        val px = IntArray(w * w) { i -> if (m.get(i % w, i / w)) Color.BLACK else Color.WHITE }
+        val small = Bitmap.createBitmap(px, w, w, Bitmap.Config.ARGB_8888)
+        val scale = maxOf(1, size / w)
+        val big = Bitmap.createScaledBitmap(small, w * scale, w * scale, false)
+        val out = ByteArrayOutputStream()
+        big.compress(Bitmap.CompressFormat.PNG, 100, out)
+        out.toByteArray()
+    } catch (_: Exception) { null }
+
     fun qr(text: String, size: Int): String? = try {
         val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0,
             mapOf(EncodeHintType.MARGIN to 0, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M))

@@ -1,9 +1,18 @@
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+pubspec.lock.bak
+# Android
 .gradle/
-build/
-app/build/
 local.properties
-.idea/
 *.iml
+.idea/
 .DS_Store
 captures/
+# dev
 devtest/out/

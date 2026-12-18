@@ -1,4 +1,4 @@
-import { crc32 } from '../app/src/main/assets/web/js/util.js';
+import { crc32 } from '../android/app/src/main/assets/web/js/util.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 const B = 'http://127.0.0.1:8080';
