@@ -35,16 +35,19 @@ jobs:
       - name: Unit tests
         run: flutter test
 
-      - name: Build APK
-        run: flutter build apk --release
+      - name: Build APKs (one per CPU type keeps downloads small)
+        run: flutter build apk --release --split-per-abi
 
-      - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk xbeam.apk
+      - name: Rename APKs
+        run: |
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk xbeam.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk xbeam-32bit.apk
+          ls -la xbeam*.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: xbeam-apk
-          path: xbeam.apk
+          path: xbeam*.apk
 
       - name: Web preview of the phone UI (for design checks)
         continue-on-error: true
@@ -68,6 +71,9 @@ jobs:
           name: X Beam build ${{ github.run_number }}
           body: |
             Automatic build from ${{ github.sha }}.
-            Download **xbeam.apk** below and open it on your phone.
-          files: xbeam.apk
+            Download **xbeam.apk** below and open it on your phone (any phone from the last ~7 years).
+            Very old phone? Use **xbeam-32bit.apk** instead.
+          files: |
+            xbeam.apk
+            xbeam-32bit.apk
           make_latest: true
