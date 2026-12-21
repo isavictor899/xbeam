@@ -33,8 +33,10 @@ class OutboxStore(private val ctx: Context) {
                 val m = o as? Map<*, *> ?: continue
                 val uri = Uri.parse(m["uri"] as? String ?: continue)
                 val tree = m["tree"] as? String
-                // keep only entries we still have permission for
-                if (uri.toString() !in granted && (tree == null || tree !in granted)) continue
+                // keep only entries we still have permission for (plain files: still exist)
+                val isFile = uri.scheme == "file"
+                if (isFile && !java.io.File(uri.path ?: "").exists()) continue
+                if (!isFile && uri.toString() !in granted && (tree == null || tree !in granted)) continue
                 val id = m["id"] as? String ?: continue
                 if (tree != null) trees[id] = tree
                 entries += Entry(
@@ -135,6 +137,16 @@ class OutboxStore(private val ctx: Context) {
         save()
         return n
     }
+
+    /** A plain file browsed in the Files tab (or an app's APK). */
+    fun addFile(file: java.io.File, relPath: String, displayName: String = file.name): Boolean {
+        val uri = Uri.fromFile(file)
+        if (entries.any { it.uri == uri } || !file.isFile) return false
+        entries += Entry(newId(), uri, displayName, file.length(), MediaItem.guessMime(displayName), relPath, System.currentTimeMillis(), true)
+        return true
+    }
+
+    fun saveNow() = save()
 
     private fun add(uri: Uri, relPath: String, persistent: Boolean): Entry? {
         if (entries.any { it.uri == uri }) return null

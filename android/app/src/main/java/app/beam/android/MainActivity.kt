@@ -154,6 +154,21 @@ class MainActivity : FlutterFragmentActivity() {
                 event("network", null)
             }
             "requestMedia" -> requestMedia { ok -> result.success(ok) }
+            "allFilesStatus" -> result.success(svc?.platform?.storage?.allowed() ?: false)
+            "requestAllFiles" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    // Android 11+: the user flips "Allow access to manage all files" in Settings, then comes back
+                    try {
+                        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+                    } catch (_: Exception) {
+                        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                    }
+                    result.success(true)
+                } else {
+                    pendingPerm = { ok -> result.success(ok) }
+                    permissions.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
+                }
+            }
             "getPref" -> result.success(getSharedPreferences("xbeam_ui", MODE_PRIVATE).getString(call.argument<String>("key") ?: "", null))
             "setPref" -> {
                 getSharedPreferences("xbeam_ui", MODE_PRIVATE).edit().putString(call.argument<String>("key") ?: "", call.argument<String>("value")).apply()

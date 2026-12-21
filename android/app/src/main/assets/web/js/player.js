@@ -126,7 +126,8 @@ function playAudio(item) {
 }
 
 function viewImage(item) {
-  const images = (state.library?.items || []).filter((x) => x.kind === 'image');
+  let images = (state.library?.items || []).filter((x) => x.kind === 'image');
+  if (!images.some((x) => x.id === item.id)) images = [item]; // opened from Files: not in the library
   let idx = Math.max(0, images.findIndex((x) => x.id === item.id));
   const el = shell(item);
   const img = document.createElement('img');

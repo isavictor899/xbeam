@@ -41,6 +41,7 @@ class AndroidPlatform(
     }
 
     private val resolver = ctx.contentResolver
+    val storage = StorageBrowser(ctx)
     private val main = Handler(Looper.getMainLooper())
     private val prefs = ctx.getSharedPreferences("beam_kv", Context.MODE_PRIVATE)
 
@@ -129,6 +130,9 @@ class AndroidPlatform(
     }
 
     override fun open(id: String): Platform.Source {
+        if (id.startsWith("p:") || id.startsWith("a:")) {
+            return try { storage.open(id) } catch (e: IllegalArgumentException) { throw IOException(e.message) }
+        }
         val uri = uriOf(id)
         val pfd = resolver.openFileDescriptor(uri, "r") ?: throw IOException("Can't open")
         val (name, mime, modified) = describe(id, uri)
@@ -166,7 +170,7 @@ class AndroidPlatform(
 
     /** Thumbnails are slow to make on a phone, so finished JPEGs are kept on disk between launches. */
     override fun thumbnail(id: String, width: Int, height: Int): ByteArray? {
-        val key = "${id.replace(':', '_')}_${width}x$height.jpg"
+        val key = "${sha1(id)}_${width}x$height.jpg"
         val cached = java.io.File(thumbDir, key)
         if (cached.isFile) return try { cached.readBytes() } catch (_: IOException) { null }
         val jpg = makeThumbnail(id, width, height) ?: return null
@@ -188,9 +192,16 @@ class AndroidPlatform(
         }
     }
 
+    private fun sha1(s: String) = java.security.MessageDigest.getInstance("SHA-1").digest(s.toByteArray())
+        .joinToString("") { "%02x".format(it) }.take(24)
+
     private fun makeThumbnail(id: String, width: Int, height: Int): ByteArray? {
-        val uri = try { uriOf(id) } catch (_: Exception) { return null }
         var bmp: Bitmap? = null
+        if (id.startsWith("p:") || id.startsWith("a:")) {
+            bmp = storage.thumbnail(id, width, height) ?: return null
+            return finishThumb(bmp!!, width, height)
+        }
+        val uri = try { uriOf(id) } catch (_: Exception) { return null }
         try {
             // ask a little bigger than needed so the centre crop stays sharp
             bmp = resolver.loadThumbnail(uri, Size(maxOf(width, height), maxOf(width, height)), null)
@@ -205,6 +216,10 @@ class AndroidPlatform(
             } catch (_: Exception) { }
         }
         val src = bmp ?: return null
+        return finishThumb(src, width, height)
+    }
+
+    private fun finishThumb(src: Bitmap, width: Int, height: Int): ByteArray {
         val crop = centerCrop(src, width, height)
         val out = ByteArrayOutputStream()
         crop.compress(Bitmap.CompressFormat.JPEG, 80, out)
@@ -283,7 +298,47 @@ class AndroidPlatform(
     }
 
     override fun reopenIncoming(token: String, name: String, mime: String, relPath: String, size: Long): Platform.Incoming? =
-        try { incoming(Uri.parse(token), name) } catch (e: Exception) { null }
+        if (token.startsWith("/")) storage.reopen(token, name)
+        else try { incoming(Uri.parse(token), name) } catch (e: Exception) { null }
+
+    // ------------------------------------------------------------------ whole storage + apps
+
+    override fun listFolder(id: String?): Platform.Folder =
+        try { storage.list(id) } catch (e: IllegalArgumentException) { throw IOException(e.message) }
+
+    override fun walk(id: String): List<MediaItem> =
+        try { storage.walk(id) } catch (e: IllegalArgumentException) { throw IOException(e.message) }
+
+    override fun apps(): List<MediaItem> = try { storage.apps() } catch (e: Exception) { log("apps", e); emptyList() }
+
+    override fun appIcon(pkg: String): ByteArray? = storage.iconPng(pkg)
+
+    override fun createIncomingIn(folderId: String, name: String, mime: String, relPath: String, size: Long): Platform.Incoming =
+        try { storage.createIncomingIn(folderId, name, relPath) } catch (e: IllegalArgumentException) { throw IOException(e.message) }
+
+    /** Files tab "Send to laptop": files, whole folders (keeping structure) and apps. */
+    override fun addToOutbox(ids: List<String>): Int {
+        var n = 0
+        for (id in ids) {
+            try {
+                if (id.startsWith("a:")) {
+                    val parts = storage.walk(id)
+                    val label = apps().firstOrNull { it.id == id }?.name ?: id.substring(2)
+                    for (p in parts) {
+                        val (f, name) = storage.resolve(p.id)
+                        if (outbox.addFile(f, if (parts.size > 1) label else "", name)) n++
+                    }
+                } else {
+                    for (it in storage.walk(id)) {
+                        val (f, name) = storage.resolve(it.id)
+                        if (outbox.addFile(f, it.relPath, name)) n++
+                    }
+                }
+            } catch (e: Exception) { log("outbox add $id", e) }
+        }
+        outbox.saveNow()
+        return n
+    }
 
     private fun itemFor(uri: Uri): MediaItem? {
         val id = ContentUris.parseId(uri)

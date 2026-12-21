@@ -417,6 +417,17 @@ public final class HttpServer {
             return done;
         }
 
+        /** Body of unknown length (e.g. a ZIP built on the fly): no Content-Length, the connection closes at the end. */
+        public java.io.OutputStream beginStream() throws IOException {
+            keepAlive = false;
+            conn.streaming = true; // long-running: don't let the idle reaper cut it
+            writeHead(-1);
+            return new java.io.OutputStream() {
+                @Override public void write(int b) throws IOException { writeFully(ByteBuffer.wrap(new byte[]{(byte) b})); }
+                @Override public void write(byte[] b, int off, int len) throws IOException { writeFully(ByteBuffer.wrap(b, off, len)); }
+            };
+        }
+
         /** Server-sent events: headers only, connection stays open and is owned by the caller. */
         public void beginEventStream() throws IOException {
             headers.put("Content-Type", "text/event-stream");

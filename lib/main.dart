@@ -8,6 +8,7 @@ import 'ui/kit.dart';
 import 'ui/nav.dart';
 import 'ui/screens/activity.dart';
 import 'ui/screens/connect.dart';
+import 'ui/screens/files.dart';
 import 'ui/screens/home.dart';
 import 'ui/screens/library.dart';
 import 'ui/screens/send.dart';
@@ -101,7 +102,9 @@ class _ShellState extends State<Shell> {
       builder: (context, tab, _) => PopScope(
         canPop: tab == XTab.home,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) Nav.go(XTab.home);
+          if (didPop) return;
+          if (tab == XTab.files && FilesScreen.goUp()) return; // up one folder first
+          Nav.go(XTab.home);
         },
         child: Scaffold(
           body: Stack(children: [
@@ -114,6 +117,7 @@ class _ShellState extends State<Shell> {
                     child: switch (t) {
                       XTab.home => const HomeScreen(),
                       XTab.library => const LibraryScreen(),
+                      XTab.files => const FilesScreen(),
                       XTab.send => const SendScreen(),
                       XTab.activity => ActivityScreen(visible: tab == XTab.activity),
                       XTab.connect => const ConnectScreen(),
@@ -166,6 +170,7 @@ class _TopBar extends StatelessWidget {
   static const _tabs = [
     (XTab.home, 'Home', Icons.home_outlined),
     (XTab.library, 'Library', Icons.grid_view_rounded),
+    (XTab.files, 'Files', Icons.folder_outlined),
     (XTab.send, 'Send', Icons.north_rounded),
     (XTab.activity, 'Activity', Icons.show_chart_rounded),
     (XTab.connect, 'Connect', Icons.wifi_tethering),

@@ -50,8 +50,154 @@ public class DevMain implements Platform {
     }
 
     File fileOf(String id) {
+        if (id.startsWith("p:")) {
+            String rel = new String(Base64.getUrlDecoder().decode(id.substring(2)));
+            File f = new File(media, rel);
+            try {
+                if (!f.getCanonicalPath().startsWith(media.getCanonicalPath())) throw new IllegalArgumentException("outside storage");
+            } catch (IOException e) { throw new IllegalArgumentException(e); }
+            return f;
+        }
+        if (id.startsWith("a:")) return new File(root, "apps/" + id.substring(2) + ".apk");
         if (id.startsWith("f")) return new File(media, new String(Base64.getUrlDecoder().decode(id.substring(1))));
         throw new IllegalArgumentException("bad id");
+    }
+
+    String pid(File f) {
+        String rel = media.toPath().relativize(f.toPath()).toString();
+        return "p:" + Base64.getUrlEncoder().withoutPadding().encodeToString(rel.getBytes());
+    }
+
+    // ---- whole-storage browsing (media/ plays the phone's internal storage) ----
+    boolean storageAllowed = true;
+
+    @Override public Folder listFolder(String id) throws IOException {
+        if (!storageAllowed) throw new SecurityException("all-files");
+        File dir = id == null || id.isEmpty() ? media : fileOf(id);
+        if (!dir.isDirectory()) throw new IOException("Folder not found");
+        Folder f = new Folder();
+        f.id = dir.equals(media) ? "" : pid(dir);
+        f.name = dir.equals(media) ? "Internal storage" : dir.getName();
+        f.parentId = dir.equals(media) ? null : (dir.getParentFile().equals(media) ? "" : pid(dir.getParentFile()));
+        f.crumbs.add(Json.obj("id", "", "name", "Internal storage"));
+        if (!dir.equals(media)) {
+            java.util.List<File> chain = new java.util.ArrayList<>();
+            for (File x = dir; !x.equals(media); x = x.getParentFile()) chain.add(0, x);
+            for (File x : chain) f.crumbs.add(Json.obj("id", pid(x), "name", x.getName()));
+        } else {
+            for (String n : new String[]{"Download", "Movies", "Pictures", "Music", "Outbox"}) {
+                File x = new File(media, n);
+                if (x.isDirectory()) f.shortcuts.add(Json.obj("id", pid(x), "name", n, "icon", n.toLowerCase()));
+            }
+        }
+        f.free = media.getUsableSpace();
+        f.total = media.getTotalSpace();
+        File[] kids = dir.listFiles();
+        if (kids != null) {
+            java.util.Arrays.sort(kids, (a, b) -> a.isDirectory() != b.isDirectory() ? (a.isDirectory() ? -1 : 1) : a.getName().compareToIgnoreCase(b.getName()));
+            for (File k : kids) {
+                if (k.getName().startsWith(".")) continue;
+                MediaItem it = new MediaItem();
+                it.id = pid(k);
+                it.name = k.getName();
+                it.addedAt = k.lastModified();
+                it.source = "storage";
+                it.relPath = "";
+                if (k.isDirectory()) {
+                    it.dir = true;
+                    it.kind = "folder";
+                    it.mime = "inode/directory";
+                    String[] c = k.list();
+                    it.count = c == null ? 0 : c.length;
+                } else {
+                    it.mime = MediaItem.guessMime(k.getName());
+                    it.kind = MediaItem.kindOf(it.mime, it.name);
+                    it.size = k.length();
+                }
+                f.entries.add(it);
+            }
+        }
+        return f;
+    }
+
+    @Override public java.util.List<MediaItem> walk(String id) throws IOException {
+        if (id.startsWith("a:")) {
+            File apk = fileOf(id);
+            if (!apk.isFile()) throw new IOException("no app");
+            MediaItem it = new MediaItem();
+            it.id = id; it.name = apk.getName(); it.size = apk.length(); it.relPath = ""; it.kind = "app";
+            return java.util.Collections.singletonList(it);
+        }
+        if (!storageAllowed) throw new SecurityException("all-files");
+        File base = fileOf(id);
+        java.util.List<MediaItem> out = new java.util.ArrayList<>();
+        if (base.isFile()) {
+            MediaItem it = new MediaItem();
+            it.id = id; it.name = base.getName(); it.size = base.length(); it.relPath = ""; it.addedAt = base.lastModified();
+            out.add(it);
+            return out;
+        }
+        if (!base.isDirectory()) throw new IOException("not found");
+        java.util.List<File> all = new java.util.ArrayList<>();
+        walkAll(base, all);
+        for (File k : all) {
+            MediaItem it = new MediaItem();
+            it.id = pid(k); it.name = k.getName(); it.size = k.length(); it.addedAt = k.lastModified();
+            String rel = base.getParentFile().toPath().relativize(k.getParentFile().toPath()).toString();
+            it.relPath = rel;
+            out.add(it);
+        }
+        return out;
+    }
+
+    void walkAll(File d, java.util.List<File> out) {
+        File[] fs = d.listFiles();
+        if (fs == null) return;
+        for (File f : fs) { if (f.isDirectory()) walkAll(f, out); else out.add(f); }
+    }
+
+    @Override public java.util.List<MediaItem> apps() {
+        java.util.List<MediaItem> l = new java.util.ArrayList<>();
+        File[] fs = new File(root, "apps").listFiles();
+        if (fs == null) return l;
+        for (File f : fs) {
+            if (!f.getName().endsWith(".apk")) continue;
+            MediaItem it = new MediaItem();
+            String pkg = f.getName().replace(".apk", "");
+            it.id = "a:" + pkg; it.pkg = pkg; it.version = "1.0";
+            it.name = pkg.substring(pkg.lastIndexOf('.') + 1); it.name = it.name.substring(0, 1).toUpperCase() + it.name.substring(1);
+            it.kind = "app"; it.size = f.length(); it.mime = "application/vnd.android.package-archive"; it.source = "app"; it.relPath = "";
+            l.add(it);
+        }
+        return l;
+    }
+
+    @Override public int addToOutbox(java.util.List<String> ids) { return ids.size(); }
+
+    @Override public Incoming createIncomingIn(String folderId, String name, String mime, String relPath, long size) throws IOException {
+        if (!storageAllowed) throw new SecurityException("all-files");
+        File dir = folderId.isEmpty() ? media : fileOf(folderId);
+        if (!dir.isDirectory()) throw new IOException("Folder not found");
+        File target = new File(dir, relPath.isEmpty() ? "" : relPath);
+        File tmp = File.createTempFile("upl", ".part", incoming);
+        Incoming in = incomingFor(tmp, name, relPath);
+        return new Incoming() {
+            public String token() { return in.token(); }
+            public java.nio.channels.FileChannel channel() { return in.channel(); }
+            public MediaItem commit() throws IOException {
+                in.channel().force(false);
+                in.channel().close();
+                target.mkdirs();
+                File dest = new File(target, name);
+                for (int n = 1; dest.exists(); n++) dest = new File(target, name.replaceFirst("(\\.[^.]*)?$", " (" + n + ")$1"));
+                java.nio.file.Files.move(tmp.toPath(), dest.toPath());
+                MediaItem it = new MediaItem();
+                it.id = pid(dest); it.name = dest.getName(); it.size = dest.length(); it.relPath = media.toPath().relativize(target.toPath()).toString();
+                it.mime = MediaItem.guessMime(name); it.kind = MediaItem.kindOf(it.mime, name); it.source = "storage"; it.addedAt = dest.lastModified();
+                return it;
+            }
+            public void abort() { in.abort(); }
+        };
     }
 
     MediaItem item(File f) {
@@ -95,7 +241,8 @@ public class DevMain implements Platform {
     }
 
     @Override public Source open(String id) throws IOException {
-        File f = fileOf(id);
+        File f;
+        try { f = fileOf(id); } catch (IllegalArgumentException e) { throw new IOException(e.getMessage()); }
         if (!f.isFile()) throw new IOException("missing");
         FileChannel ch = FileChannel.open(f.toPath(), StandardOpenOption.READ);
         return new Source() {

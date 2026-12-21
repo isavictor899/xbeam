@@ -4,6 +4,7 @@ import '../../core/format.dart';
 import '../../core/native.dart';
 import '../../core/store.dart';
 import '../kit.dart';
+import '../nav.dart';
 import 'player.dart';
 
 class SendScreen extends StatelessWidget {
@@ -48,6 +49,7 @@ class SendScreen extends StatelessWidget {
             Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
               Btn('Pick files', icon: Icons.add_rounded, onTap: () => _added(Native.call<dynamic>('pickFiles'))),
               Btn('Pick folder', icon: Icons.folder_outlined, kind: BtnKind.glass, onTap: () => _added(Native.call<dynamic>('pickFolder'))),
+              Btn('Browse files & apps', icon: Icons.apps_rounded, kind: BtnKind.glass, onTap: () => Nav.go(XTab.files)),
               Btn('Send clipboard', icon: Icons.content_paste_rounded, kind: BtnKind.glass, onTap: () async {
                 final text = await Native.call<String>('clipboardText') ?? '';
                 if (text.isEmpty) {

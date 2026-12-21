@@ -10,13 +10,14 @@ import { sendView, rememberClip } from './views/send.js';
 import { activityView } from './views/activity.js';
 import { connectView } from './views/connect.js';
 import { pairView } from './views/pair.js';
+import { filesView } from './views/files.js';
 import { copyText } from './util.js';
 import './devshim.js';
 
 const view = $('#view');
-const ROUTES = { home: homeView, library: libraryView, send: sendView, activity: activityView, search: searchView, connect: connectView };
+const ROUTES = { home: homeView, library: libraryView, files: filesView, send: sendView, activity: activityView, search: searchView, connect: connectView };
 const TABS = {
-  guest: [['home', 'Home', 'home'], ['library', 'Library', 'grid'], ['send', 'Send', 'send'], ['activity', 'Activity', 'activity'], ['search', 'Search', 'search']],
+  guest: [['home', 'Home', 'home'], ['library', 'Library', 'grid'], ['files', 'Files', 'folder'], ['send', 'Send', 'send'], ['activity', 'Activity', 'activity'], ['search', 'Search', 'search']],
   host: [['home', 'Home', 'home'], ['library', 'Library', 'grid'], ['send', 'Send', 'send'], ['activity', 'Activity', 'activity'], ['connect', 'Connect', 'link']],
 };
 

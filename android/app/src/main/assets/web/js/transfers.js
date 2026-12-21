@@ -16,7 +16,8 @@ export const queue = [];
 let uid = 0;
 
 class Job {
-  constructor(file, relPath = '') {
+  constructor(file, relPath = '', dest = null) {
+    this.dest = dest; // { id, name } of a phone folder, or null for auto-sorting
     this.key = `j${++uid}`;
     this.file = file;
     this.relPath = relPath;
@@ -50,17 +51,18 @@ class Job {
 
 function changed() { emit('queue', queue); }
 
-export function addFiles(entries) {
+/** dest: { id, name } to drop into a specific phone folder (Files tab); omit to auto-sort. */
+export function addFiles(entries, dest = null) {
   const added = [];
   for (const { file, relPath } of entries) {
     if (queue.some((j) => j.file === file && j.state !== 'done')) continue;
-    const j = new Job(file, relPath || '');
+    const j = new Job(file, relPath || '', dest);
     queue.push(j);
     added.push(j);
   }
   if (!added.length) return;
   const total = added.reduce((s, j) => s + j.size, 0);
-  toast('info', `Beaming ${added.length} ${added.length === 1 ? 'file' : 'files'}`, `${fmtBytes(total)} to ${state.info?.name || 'your phone'}`);
+  toast('info', `Beaming ${added.length} ${added.length === 1 ? 'file' : 'files'}`, `${fmtBytes(total)} to ${dest ? dest.name : state.info?.name || 'your phone'}`);
   changed();
   schedule();
   makeThumbs(added);
@@ -99,7 +101,7 @@ async function start(j) {
     if (!s) {
       s = await api('uploads', {
         method: 'POST',
-        body: { name: j.name, size: j.size, mime: j.file.type, relPath: j.relPath, lastModified: j.file.lastModified, chunkSize: CHUNK },
+        body: { name: j.name, size: j.size, mime: j.file.type, relPath: j.relPath, lastModified: j.file.lastModified, chunkSize: CHUNK, destDir: j.dest?.id || '' },
       });
     }
     if (j.state !== 'starting') return; // paused/cancelled meanwhile
@@ -292,7 +294,7 @@ function videoFrame(file) {
 
 // ---------------- picking & dropping ----------------
 
-export function pickFiles(folder = false) {
+export function pickFiles(folder = false, dest = null) {
   const inp = document.createElement('input');
   inp.type = 'file';
   inp.multiple = true;
@@ -301,7 +303,7 @@ export function pickFiles(folder = false) {
     addFiles([...inp.files].map((f) => {
       const rp = f.webkitRelativePath || '';
       return { file: f, relPath: rp.includes('/') ? rp.slice(0, rp.lastIndexOf('/')) : '' };
-    }));
+    }), dest);
   };
   inp.click();
 }
@@ -336,7 +338,7 @@ function initDropOverlay() {
   window.addEventListener('dragenter', (e) => {
     if (!hasFiles(e) || !state.info?.authed) return;
     depth++;
-    $('#dropTarget').textContent = `Files and folders go straight to ${state.info?.name || 'your phone'}`;
+    $('#dropTarget').textContent = state.dropDest ? `Into ${state.dropDest.name} on ${state.info?.name || 'your phone'}` : `Files and folders go straight to ${state.info?.name || 'your phone'}`;
     ov.hidden = false;
   });
   window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
@@ -348,6 +350,7 @@ function initDropOverlay() {
     ov.hidden = true;
     if (!state.info?.authed) return;
     const files = await filesFromDrop(e.dataTransfer);
+    if (state.dropDest) { addFiles(files, state.dropDest); return; } // Files tab: into the open folder
     addFiles(files);
     if (!location.hash.startsWith('#/send')) location.hash = '#/send';
   });

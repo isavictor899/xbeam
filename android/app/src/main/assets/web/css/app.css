@@ -666,3 +666,43 @@ select.field { appearance: none; padding-right: 40px; background-image: linear-g
 .vcard.poster .art.typo .glyph { font-size: 900%; }
 .vcard.wide .art.typo .glyph { font-size: 1100%; right: 2%; top: -10%; }
 .lite .vcard .tone { mix-blend-mode: normal; opacity: 0.35; }
+
+/* ---------- files ---------- */
+.crumbs { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 6px 10px; border-radius: 999px; margin-bottom: 20px; max-width: 100%; }
+.crumbs a { padding: 6px 10px; border-radius: 999px; color: var(--muted); font-weight: 600; font-size: 14px; transition: background var(--fast), color var(--fast); }
+.crumbs a:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.crumbs a.on { color: #fff; }
+.crumbs .sep svg { width: 14px; height: 14px; color: var(--faint); display: block; }
+.shortcuts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 26px; }
+.shortcut { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; font-weight: 650; transition: transform var(--fast) var(--ease), border-color var(--fast); }
+.shortcut:hover { transform: translateY(-2px); border-color: rgba(200, 255, 0, 0.45); }
+.shortcut .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--lime-soft); color: var(--lime); flex: none; }
+.shortcut .ic svg { width: 19px; height: 19px; }
+.files-bar { margin-bottom: 14px; gap: 12px; flex-wrap: wrap; }
+.selbar { position: sticky; top: 88px; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 18px; border-radius: 999px; margin-bottom: 12px; font-weight: 650; }
+.selbar #selc { flex: 1; }
+.frow { cursor: pointer; transition: background var(--fast), border-color var(--fast); }
+.frow:hover { background: rgba(255, 255, 255, 0.07); }
+.frow.sel { border-color: rgba(200, 255, 0, 0.55); background: rgba(200, 255, 0, 0.06); }
+.frow .check { width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid rgba(255, 255, 255, 0.3); display: grid; place-items: center; color: transparent; flex: none; transition: all var(--fast); }
+.frow .check svg { width: 15px; height: 15px; }
+.frow.sel .check { background: var(--lime); border-color: var(--lime); color: #000; }
+.fic { position: relative; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; flex: none; overflow: hidden; background: rgba(255, 255, 255, 0.07); color: var(--muted); }
+.fic svg { width: 21px; height: 21px; }
+.fic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+.fic b { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); font-size: 8.5px; font-weight: 800; letter-spacing: 0.04em; padding: 1px 4px; border-radius: 4px; background: rgba(0, 0, 0, 0.55); color: #fff; }
+.fic.folder { background: var(--lime-soft); color: var(--lime); }
+.fic.doc { background: rgba(46, 229, 157, 0.14); color: var(--emerald); }
+.fic.sheet { background: rgba(120, 220, 120, 0.14); color: #8be38b; }
+.fic.slide { background: rgba(255, 201, 77, 0.14); color: var(--amber); }
+.fic.archive { background: rgba(255, 201, 77, 0.12); color: var(--amber); }
+.fic.apk { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.fic.media { color: var(--lime); }
+.frows .save { flex: none; }
+.appgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.app { border-radius: 20px; padding: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.app img, .app .noicon { width: 56px; height: 56px; border-radius: 16px; margin-bottom: 8px; }
+.app .noicon { display: grid; place-items: center; background: var(--lime-soft); color: var(--lime); font-weight: 800; font-size: 22px; }
+.app .an { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.app .s { color: var(--muted); font-size: 12.5px; margin-bottom: 10px; }
+@media (max-width: 520px) { .frows .save span, .frow .save { padding: 0 12px; } .selbar { top: 76px; } }

@@ -126,7 +126,20 @@ public final class BeamServer implements HttpServer.Handler {
             case "files": if (seg.length > 1) { file(req, res, seg[1]); return; } break;
             case "thumb": if (seg.length > 1) { thumb(req, res, seg[1]); return; } break;
             case "uploads": uploads(req, res, seg); return;
+            case "fs": listFolder(req, res); return;
+            case "zip": zip(req, res); return;
+            case "apps": res.json(200, Json.obj("apps", maps(platform.apps()))); return;
+            case "appicon": if (seg.length > 1) { appIcon(res, seg[1]); return; } break;
             case "outbox":
+                if (m.equals("POST") && seg.length > 1 && seg[1].equals("add")) {
+                    if (!owner) break;
+                    @SuppressWarnings("unchecked")
+                    List<String> ids = (List<String>) (List<?>) Json.parseObject(req.bodyString(256 * 1024)).getOrDefault("ids", new ArrayList<>());
+                    int n = platform.addToOutbox(ids);
+                    if (n > 0) notifyLibraryChanged("outbox");
+                    res.json(200, Json.obj("added", n));
+                    return;
+                }
                 if (m.equals("DELETE") && seg.length > 1) {
                     boolean ok = platform.removeFromOutbox(seg[1]);
                     notifyLibraryChanged("outbox");
@@ -510,7 +523,8 @@ public final class BeamServer implements HttpServer.Handler {
         String relPath = cleanRelPath(Json.str(b, "relPath", ""));
         String mime = Json.str(b, "mime", "");
         if (mime.isEmpty() || mime.equals("application/octet-stream")) mime = Platform.MediaItem.guessMime(name);
-        String fp = name + "|" + size + "|" + relPath + "|" + Json.num(b, "lastModified", 0);
+        String destDir = Json.str(b, "destDir", "");
+        String fp = name + "|" + size + "|" + relPath + "|" + Json.num(b, "lastModified", 0) + "|" + destDir;
 
         for (UploadSession s : uploads.values()) {
             if (s.fingerprint.equals(fp)) {
@@ -530,7 +544,12 @@ public final class BeamServer implements HttpServer.Handler {
         s.name = name; s.mime = mime; s.relPath = relPath; s.size = size; s.chunkSize = chunk;
         s.chunks = (int) ((size + chunk - 1) / chunk);
         try {
-            s.incoming = platform.createIncoming(name, mime, relPath, size);
+            s.incoming = destDir.isEmpty()
+                    ? platform.createIncoming(name, mime, relPath, size)
+                    : platform.createIncomingIn(destDir, name, mime, relPath, size);
+        } catch (SecurityException e) {
+            res.json(403, Json.obj("error", "Allow X Beam to manage files on the phone first", "needsPermission", true));
+            return;
         } catch (IOException e) {
             res.json(507, Json.obj("error", "Phone couldn't create the file: " + e.getMessage()));
             return;
@@ -649,6 +668,106 @@ public final class BeamServer implements HttpServer.Handler {
             }
         } catch (Exception e) {
             platform.log("load uploads", e);
+        }
+    }
+
+    // ---------------------------------------------------------------- whole-storage browsing
+
+    private static List<Map<String, Object>> maps(List<Platform.MediaItem> l) {
+        List<Map<String, Object>> out = new ArrayList<>(l.size());
+        for (Platform.MediaItem it : l) out.add(it.toMap());
+        return out;
+    }
+
+    private void listFolder(HttpServer.Request req, HttpServer.Response res) throws IOException {
+        try {
+            Platform.Folder f = platform.listFolder(req.query.getOrDefault("id", ""));
+            res.json(200, f.toMap());
+        } catch (SecurityException e) {
+            res.json(403, Json.obj("error", "Allow X Beam to see all files on the phone", "needsPermission", true));
+        } catch (IOException e) {
+            res.json(404, Json.obj("error", e.getMessage() == null ? "Folder not found" : e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            res.json(400, Json.obj("error", "Bad folder"));
+        }
+    }
+
+    private void appIcon(HttpServer.Response res, String pkg) throws IOException {
+        String key = "icon:" + pkg;
+        byte[] png;
+        synchronized (thumbCache) { png = thumbCache.get(key); }
+        if (png == null) {
+            png = platform.appIcon(pkg);
+            if (png == null) { res.json(404, Json.obj("error", "No icon")); return; }
+            synchronized (thumbCache) { thumbCache.put(key, png); }
+        }
+        res.header("Cache-Control", "private, max-age=86400");
+        res.send(200, "image/png", png);
+    }
+
+    /**
+     * Streams a ZIP of folders, files and/or apps (split APKs become .apks). Built on the fly, so a
+     * 10 GB folder starts downloading instantly and never needs temp space on the phone.
+     */
+    private void zip(HttpServer.Request req, HttpServer.Response res) throws IOException {
+        List<Platform.MediaItem> files = new ArrayList<>();
+        for (String id : req.query.getOrDefault("ids", "").split(",")) {
+            if (id.trim().isEmpty()) continue;
+            try {
+                files.addAll(platform.walk(id.trim()));
+            } catch (SecurityException e) {
+                res.json(403, Json.obj("error", "Allow X Beam to see all files on the phone", "needsPermission", true));
+                return;
+            } catch (IOException | IllegalArgumentException e) {
+                res.json(404, Json.obj("error", "Not found: " + id));
+                return;
+            }
+        }
+        if (files.isEmpty()) { res.json(404, Json.obj("error", "Nothing to download")); return; }
+        String name = cleanName(req.query.getOrDefault("name", "X Beam.zip"));
+        long total = 0;
+        for (Platform.MediaItem f : files) total += f.size;
+        String ascii = name.replaceAll("[^\\x20-\\x7e]", "_").replace("\"", "'");
+        res.header("Content-Type", "application/zip")
+                .header("Cache-Control", "no-store")
+                .header("X-Total-Bytes", String.valueOf(total))
+                .header("Content-Disposition", "attachment; filename=\"" + ascii + "\"; filename*=UTF-8''"
+                        + URLEncoder.encode(name, "UTF-8").replace("+", "%20"));
+        TransferTracker.Transfer t = tracker.begin("zip-" + randomHex(6), name, TransferTracker.OUT, "file", total, 0);
+        boolean ok = false;
+        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(res.beginStream(), 1 << 20))) {
+            zos.setLevel(java.util.zip.Deflater.NO_COMPRESSION); // movies/APKs are already compressed: just move bytes
+            java.util.Set<String> used = new java.util.HashSet<>();
+            byte[] buf = new byte[1 << 20];
+            for (Platform.MediaItem f : files) {
+                String path = (f.relPath == null || f.relPath.isEmpty() ? "" : f.relPath + "/") + f.name;
+                String unique = path;
+                for (int n = 2; !used.add(unique); n++) {
+                    int dot = path.lastIndexOf('.');
+                    unique = dot > path.lastIndexOf('/') ? path.substring(0, dot) + " (" + n + ")" + path.substring(dot) : path + " (" + n + ")";
+                }
+                Platform.Source src;
+                try { src = platform.open(f.id); } catch (IOException e) { continue; } // vanished or unreadable: skip
+                try {
+                    java.util.zip.ZipEntry e = new java.util.zip.ZipEntry(unique);
+                    if (f.addedAt > 0) e.setTime(f.addedAt);
+                    zos.putNextEntry(e);
+                    java.io.InputStream in = java.nio.channels.Channels.newInputStream(src.channel());
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        zos.write(buf, 0, n);
+                        t.add(n);
+                    }
+                    zos.closeEntry();
+                } finally {
+                    try { src.close(); } catch (IOException ignored) {}
+                }
+            }
+            zos.finish();
+            ok = true;
+        } finally {
+            tracker.finish(t.id, ok);
+            if (!ok) tracker.forget(t.id);
         }
     }
 

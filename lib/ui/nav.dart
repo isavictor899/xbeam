@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-enum XTab { home, library, send, activity, connect }
+enum XTab { home, library, files, send, activity, connect }
 
 /// App-wide navigation state (which tab, which library filter).
 class Nav {
